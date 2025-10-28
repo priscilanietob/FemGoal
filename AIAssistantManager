@@ -1,0 +1,190 @@
+import Foundation
+import AVFoundation
+import Combine
+
+// MARK: - AI Assistant Manager
+class AIAssistantManager: ObservableObject {
+    @Published var currentGreeting: String = ""
+    @Published var dailyTasks: [DailyTask] = []
+    @Published var pendingTasksMessage: String = ""
+    @Published var recommendationsText: String = ""
+    @Published var currentPhaseTitle: String = ""
+    @Published var currentRecommendationDetails: String = ""
+
+    private let speechSynthesizer = AVSpeechSynthesizer()
+
+    init() {
+        updateGreeting()
+        setupDailyTasks()
+    }
+
+    // MARK: - Greeting Management
+    func updateGreeting() {
+        let hour = Calendar.current.component(.hour, from: Date())
+        
+        switch hour {
+        case 5..<12:
+            currentGreeting = "Buenos días"
+        case 12..<18:
+            currentGreeting = "Buenas tardes"
+        default:
+            currentGreeting = "Buenas noches"
+        }
+    }
+
+    // MARK: - Task Management
+    func setupDailyTasks() {
+        // Lista concisa, sin tareas repetidas
+        dailyTasks = [
+            DailyTask(title: "Entrenamiento de fuerza", type: .training, current: 0, target: 1, unit: "sesión", isCompleted: false),
+            DailyTask(title: "Proteína", type: .nutrition, current: 45, target: 120, unit: "gramos", isCompleted: false),
+            DailyTask(title: "Hidratación", type: .hydration, current: 1.2, target: 2.5, unit: "litros", isCompleted: false),
+            DailyTask(title: "Sueño", type: .sleep, current: 6.5, target: 8, unit: "horas", isCompleted: false)
+        ]
+        updatePendingTasksMessage()
+    }
+
+    func getCompletionPercentage(for taskId: UUID) -> Double {
+        guard let task = dailyTasks.first(where: { $0.id == taskId }) else { return 0 }
+        return min(task.current / task.target, 1.0)
+    }
+    
+    // MARK: - Message Generation
+    func updatePendingTasksMessage() {
+        let pendingTasks = dailyTasks.filter { !$0.isCompleted }
+        
+        if pendingTasks.isEmpty {
+            pendingTasksMessage = "¡Excelente! Has completado todas tus tareas del día."
+        } else {
+            var message = "Tienes \(pendingTasks.count) tarea\(pendingTasks.count == 1 ? "" : "s") pendiente\(pendingTasks.count == 1 ? "" : "s"): "
+            
+            let taskDescriptions = pendingTasks.map { task in
+                switch task.type {
+                case .training:
+                    return "tu entrenamiento de fuerza"
+                case .nutrition:
+                    return "te faltan \(String(format: "%.0f", task.remaining)) gramos de proteína"
+                case .hydration:
+                    return "te faltan \(String(format: "%.1f", task.remaining)) litros de agua"
+                case .sleep:
+                    return "necesitas \(String(format: "%.1f", task.remaining)) horas más de sueño"
+                }
+            }
+            
+            if taskDescriptions.count == 1 {
+                message += taskDescriptions[0]
+            } else if taskDescriptions.count == 2 {
+                message += taskDescriptions[0] + " y " + taskDescriptions[1]
+            } else {
+                message += taskDescriptions.dropLast().joined(separator: ", ") + " y " + taskDescriptions.last!
+            }
+            
+            pendingTasksMessage = message + "."
+        }
+    }
+
+    // MARK: - Cycle Phase Recommendations + Speech
+    func speakRecommendations(for phase: Double) {
+        let rec = generateRecommendations(for: phase)
+        currentPhaseTitle = rec.title
+        recommendationsText = "Toca el banner para ver detalles."
+        let spoken = "Ahora estás en: \(rec.title). Para más información, toca el banner."
+        speak(text: spoken)
+    }
+    
+    private func generateRecommendations(for phase: Double) -> (title: String, training: String, nutrition: String, context: String, shortTip: String) {
+        // Mapeo simple por rangos con tips súper cortos
+        if phase < 0.3 {
+            // Menstruación / bajo rendimiento
+            return (
+                title: "Fase de bajo rendimiento",
+                training: "Movilidad suave, estiramientos y caminata ligera 20–30 minutos. Evita intensidades altas.",
+                nutrition: "Comidas cálidas con buena proteína y hierro (legumbres, carne magra), magnesio y hidratación 2–2.5 L.",
+                context: "Energía baja y posibles molestias. Enfócate en recuperación y confort.",
+                shortTip: "Movilidad 20–30m. Comidas cálidas con hierro. Agua 2–2.5L."
+            )
+        } else if phase < 0.6 {
+            // Fase folicular
+            return (
+                title: "Fase folicular (sube rendimiento)",
+                training: "Fuerza técnica moderada y cardio progresivo. Añade volumen gradualmente.",
+                nutrition: "Carbohidratos complejos, proteína adecuada y micronutrientes para apoyar el aumento de carga.",
+                context: "Aprovecha el incremento de energía con sesiones de calidad.",
+                shortTip: "Fuerza moderada. Sube volumen. Carbs complejos."
+            )
+        } else if phase < 0.85 {
+            // Fase lútea
+            return (
+                title: "Fase lútea (gestiona energía)",
+                training: "Intensidad moderada, intervalos cortos y foco en recuperación activa.",
+                nutrition: "Más B6, magnesio y omega-3; cuida la hidratación y el sodio para confort.",
+                context: "Cuida el descanso y evita picos innecesarios.",
+                shortTip: "Intensidad moderada. Recuperación activa. B6 y omega-3."
+            )
+        } else {
+            // Ovulación / alto rendimiento
+            return (
+                title: "Fase de alto rendimiento",
+                training: "Sesiones intensas de fuerza y algún HIIT; prioriza buena técnica y calentamiento.",
+                nutrition: "Carbohidratos de rápida y lenta absorción + proteína para rendir y recuperar.",
+                context: "Momento ideal para buscar mejores marcas.",
+                shortTip: "Fuerza intensa/HIIT. Técnica impecable. Carbs + proteína."
+            )
+        }
+    }
+    
+    // MARK: - Speech Synthesis
+    func speakGreetingAndTasks() {
+        updateGreeting()
+        updatePendingTasksMessage()
+        let fullMessage = "\(currentGreeting). \(pendingTasksMessage)"
+        speak(text: fullMessage)
+    }
+    
+    private func speak(text: String) {
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: "es-ES")
+        // Revertir a voz previa: velocidad y tono por defecto (más natural)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        utterance.pitchMultiplier = 1.0
+        speechSynthesizer.speak(utterance)
+    }
+    
+    func stopSpeaking() {
+        speechSynthesizer.stopSpeaking(at: .immediate)
+    }
+    
+    // MARK: - Reset
+    func resetDailyTasks() {
+        setupDailyTasks()
+    }
+    func toggleTaskCompletion(id: UUID) {
+        if let index = dailyTasks.firstIndex(where: { $0.id == id }) {
+            let t = dailyTasks[index]
+            dailyTasks[index] = DailyTask(
+                title: t.title,
+                type: t.type,
+                current: t.current,
+                target: t.target,
+                unit: t.unit,
+                isCompleted: !t.isCompleted
+            )
+            updatePendingTasksMessage()
+        }
+    }
+    func updateTask(id: UUID, newValue: Double) {
+        if let index = dailyTasks.firstIndex(where: { $0.id == id }) {
+            let task = dailyTasks[index]
+            let updated = DailyTask(
+                title: task.title,
+                type: task.type,
+                current: newValue,
+                target: task.target,
+                unit: task.unit,
+                isCompleted: newValue >= task.target
+            )
+            dailyTasks[index] = updated
+            updatePendingTasksMessage()
+        }
+    }
+}
