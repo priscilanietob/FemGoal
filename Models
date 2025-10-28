@@ -1,0 +1,59 @@
+import Foundation
+
+// MARK: - Notification Models
+struct Notification {
+    let id = UUID()
+    let title: String
+    let description: String
+    let type: NotificationType
+}
+
+enum NotificationType {
+    case nutrition
+    case training
+}
+
+// MARK: - Statistic Models
+struct Statistic {
+    let id = UUID()
+    let title: String
+    let value: String
+    let trend: Trend
+}
+
+enum Trend {
+    case up
+    case down
+    case stable
+}
+
+// MARK: - Task Models
+struct DailyTask: Identifiable {
+    let id = UUID()
+    let title: String
+    let type: TaskType
+    let current: Double
+    let target: Double
+    let unit: String
+    let isCompleted: Bool
+    
+    var remaining: Double {
+        return max(0, target - current)
+    }
+}
+
+enum TaskType {
+    case training
+    case nutrition
+    case hydration
+    case sleep
+    
+    var icon: String {
+        switch self {
+        case .training: return "figure.walk"
+        case .nutrition: return "leaf.fill"
+        case .hydration: return "drop.fill"
+        case .sleep: return "moon.zzz.fill"
+        }
+    }
+}
