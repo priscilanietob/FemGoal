@@ -1,0 +1,44 @@
+import SwiftUI
+
+// Paleta de colores y utilidad para crear Color desde hex
+extension Color {
+    // Inicializador para crear Color desde un string hex ("#RRGGBB" o "RRGGBB" o "#RRGGBBAA")
+    init(hex: String) {
+        var hexString = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if hexString.hasPrefix("#") {
+            hexString.removeFirst()
+        }
+
+        var rgbValue: UInt64 = 0
+        Scanner(string: hexString).scanHexInt64(&rgbValue)
+
+        let r, g, b, a: Double
+        switch hexString.count {
+        case 6:
+            r = Double((rgbValue & 0xFF0000) >> 16) / 255.0
+            g = Double((rgbValue & 0x00FF00) >> 8) / 255.0
+            b = Double(rgbValue & 0x0000FF) / 255.0
+            a = 1.0
+        case 8:
+            r = Double((rgbValue & 0xFF000000) >> 24) / 255.0
+            g = Double((rgbValue & 0x00FF0000) >> 16) / 255.0
+            b = Double((rgbValue & 0x0000FF00) >> 8) / 255.0
+            a = Double(rgbValue & 0x000000FF) / 255.0
+        default:
+            r = 0; g = 0; b = 0; a = 1
+        }
+        self = Color(red: r, green: g, blue: b, opacity: a)
+    }
+
+    // Colores de la paleta personalizada
+    static let colorBDC997 = Color(hex: "BDC997")
+    static let color727D55 = Color(hex: "727D55")
+    static let color8F9356 = Color(hex: "8F9356")
+    static let color515E4C = Color(hex: "515E4C")
+    static let colorE6A9AA = Color(hex: "E6A9AA")
+    static let colorD1858D = Color(hex: "D1858D")
+    static let colorCD6F81 = Color(hex: "CD6F81")
+    static let color6DA6AB = Color(hex: "6DA6AB")
+    static let color8FC9D0 = Color(hex: "8FC9D0")
+    static let colorE0D9CF = Color(hex: "E0D9CF")
+}
